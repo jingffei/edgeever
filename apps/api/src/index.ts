@@ -13,7 +13,6 @@ import {
   normalizeTags,
   parseTableDocument,
   TABLE_ENGINE_SCHEMA_VERSION,
-  TABLE_VIEW_SUPPORTED_LAYOUTS,
 } from "@edgeever/shared";
 import { POSTER_RENDER_EVENTS_PATH } from "@edgeever/shared/poster-render-events";
 import { Hono } from "hono";
@@ -115,7 +114,6 @@ import { registerScheduledTaskRoutes } from "./scheduled-task-routes";
 import { registerConnectorRoutes } from "./connector-routes";
 import { registerWorkspaceExtensionRoutes } from "./workspace-extension-routes";
 import { registerVideoResolveRoutes } from "./video-resolve-routes";
-import { registerLinkPreviewRoutes } from "./link-preview-routes";
 import { registerBackupRoutes } from "./backup-routes";
 import { registerMcpRoutes } from "./mcp-routes";
 import { executeWorkspaceTool } from "./mcp-tool-executor";
@@ -302,7 +300,6 @@ app.get("/api/health", async (c) => {
     ok: true,
     name: "edgeever",
     tableSchemaVersion: supportsV4 ? TABLE_ENGINE_SCHEMA_VERSION : 3,
-    tableViewLayouts: [...TABLE_VIEW_SUPPORTED_LAYOUTS],
     runtime,
     ...(runtime === "self-hosted-bun"
       ? {
@@ -431,7 +428,6 @@ registerSharedTableRoutes(app);
 registerImportRoutes(app);
 registerTagRoutes(app);
 registerVideoResolveRoutes(app);
-registerLinkPreviewRoutes(app);
 registerPosterRenderRoutes(app);
 registerPluginDistributionRoutes(app);
 registerScheduledTaskRoutes(app);

@@ -31,8 +31,6 @@ export type Notebook = {
 };
 
 export type MemoSummary = {
-  rowPage?: { tableId: string; recordId: string };
-  rowSource?: { id: string; title: string | null };
   id: string;
   notebookId: string;
   title: string | null;
@@ -57,6 +55,7 @@ export type MemoSummary = {
 };
 
 export type MemoDetail = MemoSummary & {
+  rowPage?: { tableId: string; recordId: string };
   contentJson: TiptapDoc;
   contentMarkdown: string;
   contentText: string;
@@ -224,7 +223,6 @@ export type AiProviderConfig = {
   hasApiKey: boolean;
   models: AiModelConfig[];
   credentialsUnavailable?: boolean;
-  customHeaderNames?: string[];
 };
 
 export type AiSettings = {
@@ -232,7 +230,6 @@ export type AiSettings = {
   defaultModelId: string | null;
   encryptionConfigured: boolean;
   readOnly: boolean;
-  customRequestHeadersSupported?: boolean;
 };
 
 export type AiTranscriptionModel = {

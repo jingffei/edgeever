@@ -377,8 +377,6 @@ export const MemoListPane = ({
   filterMode,
   sortMode,
   onFilterModeChange,
-  hideRowPages,
-  onHideRowPagesChange,
   onSortModeChange,
   onLoadMoreMemos,
   onOpenMemo,
@@ -464,8 +462,6 @@ export const MemoListPane = ({
   filterMode: MemoFilterMode;
   sortMode: MemoSortMode;
   onFilterModeChange: (filterMode: MemoFilterMode) => void;
-  hideRowPages?: boolean;
-  onHideRowPagesChange?: (hidden: boolean) => void;
   onSortModeChange: (sortMode: MemoSortMode) => void;
   onLoadMoreMemos: () => void;
   onOpenMemo: (memoId: string) => void;
@@ -807,7 +803,7 @@ export const MemoListPane = ({
     }, 0);
 
     return () => window.clearTimeout(resetSkipTimer);
-  }, [filterMode, hideRowPages, notebook?.id, search, sortMode, view]);
+  }, [filterMode, notebook?.id, search, sortMode, view]);
 
   useEffect(() => {
     if (!selectionMode || selectedMemoIds.size === 0) {
@@ -1369,12 +1365,6 @@ export const MemoListPane = ({
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              {hideRowPages !== undefined && (
-                <DropdownMenuCheckboxItem className="text-xs" checked={hideRowPages}
-                  onCheckedChange={checked => onHideRowPagesChange?.(checked === true)}>
-                  {t("structuredTable.hideRowPages")}
-                </DropdownMenuCheckboxItem>
-              )}
               {listDensity === "compact" && (
                 <DropdownMenuCheckboxItem
                   className="text-xs"

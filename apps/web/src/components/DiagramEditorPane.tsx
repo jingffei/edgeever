@@ -2,7 +2,6 @@ import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { createClientUuid } from "@/lib/client-id";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
 import { formatMindMapOutline, projectMindMapOutline, updateMindMapOutlineDraft, type MindMapOutlineDraft, type MindMapOutlineError } from "@/lib/mind-map-outline";
-import { DiagramImagePreview, type DiagramImage } from "./DiagramImagePreview";
 import { MindMapOutlineEditor } from "@/components/MindMapOutlineEditor";
 import { focusArchitectureRelations } from "@/lib/architecture-relations";
 import { MemoTitleInput } from "@/components/MemoTitleInput";
@@ -87,7 +86,6 @@ import {
   Webhook,
   Workflow,
   Zap,
-  ZoomIn,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -96,7 +94,6 @@ import {
   ARCHITECTURE_EDGE_LABEL_FONT_SIZE,
   ARCHITECTURE_EDGE_LABEL_LINE_HEIGHT,
   DIAGRAM_SCHEMA_VERSION,
-  defaultDiagramResourceUrl,
   diagramFallbackMarkdown,
   markdownToDoc,
   MIND_MAP_CONNECTOR_NAME,
@@ -832,7 +829,7 @@ const SUPPORTED_NODE_IMAGE_MIME_TYPES = new Set([
 ]);
 
 const resolveDiagramNodeImageHref = (resourceId: string) =>
-  toDesktopResourceUrl(defaultDiagramResourceUrl(resourceId));
+  toDesktopResourceUrl(`/api/v1/resources/${encodeURIComponent(resourceId)}/blob`);
 
 const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
@@ -1998,7 +1995,6 @@ export const DiagramEditorPane = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchIndex, setSearchIndex] = useState(0);
-  const [searchFocusRequestToken, setSearchFocusRequestToken] = useState(0);
   const [mobileNotebookSheetOpen, setMobileNotebookSheetOpen] = useState(false);
   const [headerTitleSlot, setHeaderTitleSlot] = useState<HTMLDivElement | null>(null);
   const [headerStatusCluster, setHeaderStatusCluster] = useState<HTMLDivElement | null>(null);
@@ -2011,11 +2007,9 @@ export const DiagramEditorPane = ({
   const spacePanActiveRef = useRef(false);
   const [historyState, setHistoryState] = useState({ undo: false, redo: false });
   const [nodeEditor, setNodeEditor] = useState<NodeEditorState | null>(null);
-  const [imagePreview, setImagePreview] = useState<DiagramImage | null>(null);
   const [uploadingNodeImage, setUploadingNodeImage] = useState(false);
   const [nodeImageRevision, setNodeImageRevision] = useState(0);
   const nodeImageInputRef = useRef<HTMLInputElement | null>(null);
-  const singleTouchRef = useRef(false);
   const [flowQuickCreate, setFlowQuickCreate] = useState<FlowQuickCreateState | null>(null);
   const [pendingArchitectureItem, setPendingArchitectureItem] = useState<ArchitectureLibraryItem | null>(null);
   const notebookOptions = useMemo(() => getNotebookMoveOptions(notebooks), [notebooks]);
@@ -2031,7 +2025,6 @@ export const DiagramEditorPane = ({
 
   useEffect(() => {
     setPendingArchitectureItem(null);
-    setImagePreview(null);
   }, [editorInstanceMemoKey]);
 
   useEffect(() => {
@@ -2405,9 +2398,6 @@ export const DiagramEditorPane = ({
       rubberband: true,
       modifiers: "shift",
       movable: !readOnly,
-      // X6's selection overlay otherwise intercepts the second click on a thumbnail.
-      pointerEvents: (cells) => document.kind === "mind-map" && cells.length === 1
-        && cells[0].getData<NodeData>()?.imageResourceId ? "none" : "auto",
       showNodeSelectionBox: true,
       showEdgeSelectionBox: true,
     }));
@@ -2540,14 +2530,7 @@ export const DiagramEditorPane = ({
     graph.on("node:unselected", ({ node }: { node: Node }) => {
       if (isConnectableDiagram(document.kind)) setFlowNodePortsActive(graph, node, false);
     });
-    const previewThumbnail = (node: Node, target: EventTarget | null) => {
-      const data = node.getData<NodeData>();
-      if (document.kind !== "mind-map" || !data?.imageResourceId || !(target instanceof Element)
-        || !target.matches("image[data-mind-map-image]")) return false;
-      setImagePreview({ src: resolveDiagramNodeImageHref(data.imageResourceId), alt: data.label });
-      return true;
-    };
-    graph.on("node:click", ({ node, e }) => {
+    graph.on("node:click", ({ node }: { node: Node }) => {
       const data = node.getData<NodeData>();
       relationSelection = document.kind === "architecture" && data?.shape !== "boundary"
         ? { type: "node", id: node.id }
@@ -2561,17 +2544,8 @@ export const DiagramEditorPane = ({
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");
       setHasSelection(true);
-      // Keep the toolbar selection in sync even when X6 emits a tap as a click.
-      const eventType = e.originalEvent?.type;
-      if ((readOnly && eventType === "mouseup") || (singleTouchRef.current && eventType === "touchend")) {
-        // Suppress the compatibility mouse click after a tap; it can hit the
-        // newly opened overlay or clear the selection behind it.
-        if (previewThumbnail(node, e.target)) e.preventDefault();
-      }
     });
-    graph.on("node:dblclick", ({ node, e }) => {
-      if (!previewThumbnail(node, e.target)) beginNodeEdit(node);
-    });
+    graph.on("node:dblclick", ({ node }: { node: Node }) => beginNodeEdit(node));
     graph.on("node:mouseup", () => {
       if (document.kind === "architecture") {
         refreshArchitecturePorts();
@@ -3455,7 +3429,7 @@ export const DiagramEditorPane = ({
   }, [document?.kind, readOnly, selectedNodeId, t]);
 
   useEffect(() => {
-    if (readOnly || imagePreview || document?.kind !== "mind-map") return;
+    if (readOnly || document?.kind !== "mind-map") return;
     const handlePaste = (event: ClipboardEvent) => {
       if (nodeEditorRef.current || !selectedNodeId) return;
       const activeElement = typeof window !== "undefined" ? window.document.activeElement : null;
@@ -3476,7 +3450,7 @@ export const DiagramEditorPane = ({
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, [attachImageToMindMapNode, document?.kind, imagePreview, readOnly, selectedNodeId]);
+  }, [attachImageToMindMapNode, document?.kind, readOnly, selectedNodeId]);
 
   const exportDiagram = async (format: "png" | "svg") => {
     const graph = graphRef.current;
@@ -3770,7 +3744,6 @@ export const DiagramEditorPane = ({
 
   const openSearch = useCallback(() => {
     setSearchOpen(true);
-    setSearchFocusRequestToken((current) => current + 1);
     window.requestAnimationFrame(() => {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
@@ -4015,7 +3988,6 @@ export const DiagramEditorPane = ({
         {searchOpen ? (
           <EditorNoteSearchBar
             inputRef={searchInputRef}
-            focusRequestToken={searchFocusRequestToken}
             query={searchQuery}
             replacement=""
             replaceOpen={false}
@@ -4123,24 +4095,6 @@ export const DiagramEditorPane = ({
                         if (file && selectedNodeId) void attachImageToMindMapNode(selectedNodeId, file);
                       }}
                     />
-                    {selectedData?.imageResourceId ? (
-                      <IconTooltip label={t("editor.previewImage")}>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("editor.previewImage")}
-                          onClick={() => {
-                            if (selectedData.imageResourceId) setImagePreview({
-                              src: resolveDiagramNodeImageHref(selectedData.imageResourceId),
-                              alt: selectedData.label,
-                            });
-                          }}
-                        >
-                          <ZoomIn className="h-4 w-4" />
-                        </Button>
-                      </IconTooltip>
-                    ) : null}
                     <IconTooltip label={t(hasImage ? "diagram.replaceNodeImage" : "diagram.addNodeImage")}>
                       <Button
                         type="button"
@@ -4215,8 +4169,6 @@ export const DiagramEditorPane = ({
           <div
             ref={containerRef}
             className={cn("edgeever-diagram-canvas absolute inset-0 touch-none outline-none", pendingArchitectureItem && "cursor-crosshair")}
-            inert={Boolean(imagePreview)}
-            onTouchStartCapture={(event) => { singleTouchRef.current = event.touches.length === 1; }}
             data-architecture-placement={pendingArchitectureItem ? "active" : undefined}
             data-diagram-appearance={resolvedTheme}
             data-diagram-kind={document.kind}
@@ -4377,7 +4329,6 @@ export const DiagramEditorPane = ({
           ) : null}
         </div>
       </div>
-        {imagePreview && <DiagramImagePreview image={imagePreview} onClose={() => setImagePreview(null)} />}
         {confirmDiscardOpen ? (
           <AppConfirmDialog
             title={t("diagram.discardTitle")}

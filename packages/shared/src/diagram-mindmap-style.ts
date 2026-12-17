@@ -381,8 +381,7 @@ export const mindMapNodeVisual = (
         width: options.imageRect.width,
         height: options.imageRect.height,
         preserveAspectRatio: "xMidYMid meet",
-        "data-mind-map-image": "true",
-        style: { cursor: "zoom-in" },
+        style: { pointerEvents: "none" as const },
       }
     : undefined;
   if (underline) {
